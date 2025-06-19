@@ -34,7 +34,9 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
@@ -54,7 +56,14 @@ public class BungeeGuardBackendPlugin extends JavaPlugin implements BungeeGuardB
         this.tokenStore = new TokenStore(this);
         this.tokenStore.load();
 
-        if (!getServer().spigot().getConfig().getBoolean("settings.bungeecord", false)) {
+        @NotNull YamlConfiguration spigotConfig;
+        try {
+            spigotConfig = getServer().spigot().getSpigotConfig();
+        } catch (Exception e) {
+            spigotConfig = getServer().spigot().getConfig();
+        }
+
+        if (!spigotConfig.getBoolean("settings.bungeecord", false)) {
             getLogger().severe("------------------------------------------------------------");
             getLogger().severe("'settings.bungeecord' is set to false in spigot.yml.");
             getLogger().severe("");
