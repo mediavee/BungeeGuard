@@ -51,6 +51,8 @@ public class BungeeCordHandshake {
     private static final String PROPERTY_VALUE_KEY = "value";
     /** The maximum allowed length of the handshake. */
     private static final int HANDSHAKE_LENGTH_LIMIT = 2500;
+    /** Prefix identifying Floodgate-injected handshake data between server hostname and client IP. */
+    private static final String FLOODGATE_PREFIX = "^Floodgate^";
 
     /** Shared Gson instance. */
     private static final Gson GSON = new Gson();
@@ -84,6 +86,11 @@ public class BungeeCordHandshake {
         }
 
         String[] split = handshake.split("\00");
+        String floodgateData = null;
+        if (split.length == 5 && split[1].startsWith(FLOODGATE_PREFIX)) {
+            floodgateData = split[1];
+            split = new String[]{split[0], split[2], split[3], split[4]};
+        }
         if (split.length != 3 && split.length != 4) {
             return new Fail(Fail.Reason.INVALID_HANDSHAKE, encodeBase64(handshake));
         }
@@ -125,7 +132,7 @@ public class BungeeCordHandshake {
         }
 
         String newPropertiesString = GSON.toJson(properties, PROPERTY_LIST_TYPE);
-        return new Success(serverHostname, socketAddressHostname, uniqueId, newPropertiesString);
+        return new Success(serverHostname, floodgateData, socketAddressHostname, uniqueId, newPropertiesString);
     }
     
     public static String encodeBase64(String s) {
@@ -137,12 +144,14 @@ public class BungeeCordHandshake {
      */
     public static final class Success extends BungeeCordHandshake {
         private final String serverHostname;
+        private final String floodgateData;
         private final String socketAddressHostname;
         private final UUID uniqueId;
         private final String propertiesJson;
 
-        Success(String serverHostname, String socketAddressHostname, UUID uniqueId, String propertiesJson) {
+        Success(String serverHostname, String floodgateData, String socketAddressHostname, UUID uniqueId, String propertiesJson) {
             this.serverHostname = serverHostname;
+            this.floodgateData = floodgateData;
             this.socketAddressHostname = socketAddressHostname;
             this.uniqueId = uniqueId;
             this.propertiesJson = propertiesJson;
@@ -150,6 +159,10 @@ public class BungeeCordHandshake {
 
         public String serverHostname() {
             return this.serverHostname;
+        }
+
+        public String floodgateData() {
+            return this.floodgateData;
         }
 
         public String socketAddressHostname() {
@@ -170,7 +183,10 @@ public class BungeeCordHandshake {
          * @return an encoded string for the handshake
          */
         public String encode() {
-            return this.serverHostname + "\00" + this.socketAddressHostname + "\00" + this.uniqueId + "\00" + this.propertiesJson;
+            String host = this.floodgateData == null
+                    ? this.serverHostname
+                    : this.serverHostname + "\00" + this.floodgateData;
+            return host + "\00" + this.socketAddressHostname + "\00" + this.uniqueId + "\00" + this.propertiesJson;
         }
     }
 
